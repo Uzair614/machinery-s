@@ -107,9 +107,10 @@ func (worker *Worker) LaunchAsync(errorsChan chan<- error) {
 	}
 }
 
-// CustomQueue returns Custom Queue of the running worker process
-func (worker *Worker) CustomQueue() string {
-	return worker.Queue
+// CustomQueue returns the queue to fetch from and a nil callback.
+// The callback mechanism is not used by the default v2 worker.
+func (worker *Worker) CustomQueue() (string, func(gotMessage bool)) {
+	return worker.Queue, nil
 }
 
 // Quit tears down the running worker process

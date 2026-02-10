@@ -24,5 +24,10 @@ type Broker interface {
 // This will probably always be a worker instance
 type TaskProcessor interface {
 	Process(signature *tasks.Signature) error
-	CustomQueue() string
+	// CustomQueue returns the queue to fetch from and an optional callback to report the fetch result.
+	// The callback is called after each fetch attempt with whether a message was found.
+	// If the callback is nil, no result reporting is done.
+	// The callback can capture context from when the queue was selected (e.g., queue metadata),
+	// which avoids state tracking issues with concurrent fetches.
+	CustomQueue() (queue string, onResult func(gotMessage bool))
 }

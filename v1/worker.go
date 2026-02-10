@@ -26,7 +26,9 @@ type Worker struct {
 	errorHandler    func(err error)
 	preTaskHandler  func(*tasks.Signature)
 	postTaskHandler func(*tasks.Signature)
-	getQueueHandler func() string
+	// getQueueHandler returns the queue to fetch from and an optional callback to report the result.
+	// If the callback is nil, no result reporting is done.
+	getQueueHandler func() (queue string, onResult func(gotMessage bool))
 }
 
 var (
@@ -114,14 +116,14 @@ func (worker *Worker) LaunchAsync(errorsChan chan<- error) {
 	}
 }
 
-// CustomQueue returns Custom Queue of the running worker process
-func (worker *Worker) CustomQueue() string {
-	// if the handler is defined, use that to fetch the queue name
+// CustomQueue returns the queue to fetch from and an optional callback to report the fetch result.
+// The callback is called after each fetch attempt with whether a message was found.
+// If the callback is nil, no result reporting is done.
+func (worker *Worker) CustomQueue() (string, func(gotMessage bool)) {
 	if worker.getQueueHandler != nil {
 		return worker.getQueueHandler()
 	}
-
-	return worker.Queue
+	return worker.Queue, nil
 }
 
 // Quit tears down the running worker process
@@ -404,8 +406,9 @@ func (worker *Worker) SetPostTaskHandler(handler func(*tasks.Signature)) {
 	worker.postTaskHandler = handler
 }
 
-//SetGetQueueHandler sets a get queue handler to fetch queue name from
-func (worker *Worker) SetGetQueueHandler(handler func() string) {
+// SetGetQueueHandler sets a handler that returns the queue to fetch from and a callback to report the result.
+// The callback captures context from when the queue was selected (e.g., queue metadata).
+func (worker *Worker) SetGetQueueHandler(handler func() (queue string, onResult func(gotMessage bool))) {
 	worker.getQueueHandler = handler
 }
 

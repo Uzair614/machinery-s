@@ -66,6 +66,9 @@ type Broker struct {
 type ReceivedMessages struct {
 	Delivery *awssqs.ReceiveMessageOutput
 	queue    *string
+	// onResult is called after the fetch to report whether a message was found.
+	// This callback captures context from when the queue was selected.
+	onResult func(gotMessage bool)
 }
 
 // New creates new Broker instance
@@ -110,18 +113,27 @@ func (b *Broker) StartConsuming(consumerTag string, concurrency int, taskProcess
 				close(deliveries)
 				return
 			case <-pool:
-				qURL := b.getQueueURL(taskProcessor)
+				queue, onResult := taskProcessor.CustomQueue()
+				qURL := b.getQueueURLFromName(queue)
 				output, err := b.receiveMessage(qURL)
 				if err == nil && len(output.Messages) > 0 {
-					deliveries <- &ReceivedMessages{Delivery: output, queue: qURL}
-
+					deliveries <- &ReceivedMessages{Delivery: output, queue: qURL, onResult: onResult}
+					// Report successful fetch via callback
+					if onResult != nil {
+						onResult(true)
+					}
 				} else {
 					//return back to pool right away
 					pool <- struct{}{}
 					if err != nil {
 						log.ERROR.Printf("Queue consume error: %s", err)
+						// Don't call callback on error - only on definitive results
+					} else {
+						// Queue was empty
+						if onResult != nil {
+							onResult(false)
+						}
 					}
-
 				}
 			}
 
@@ -390,13 +402,12 @@ func (b *Broker) stopReceiving() {
 	b.stopReceivingChan <- 1
 }
 
-// getQueueURL is a method returns that returns queueURL first by checking if custom queue was set and usign it
-// otherwise using default queueName from config
-func (b *Broker) getQueueURL(taskProcessor iface.TaskProcessor) *string {
-	if customQueue := taskProcessor.CustomQueue(); customQueue != "" {
-		return b.queueToURL(customQueue)
+// getQueueURLFromName returns the queue URL for the given queue name.
+// If the queue name is empty, returns the default queue URL.
+func (b *Broker) getQueueURLFromName(queue string) *string {
+	if queue != "" {
+		return b.queueToURL(queue)
 	}
-
 	return b.defaultQueueURL()
 }
 

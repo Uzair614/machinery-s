@@ -442,7 +442,7 @@ func (b *Broker) open() redis.Conn {
 }
 
 func getQueue(config *config.Config, taskProcessor iface.TaskProcessor) string {
-	customQueue := taskProcessor.CustomQueue()
+	customQueue, _ := taskProcessor.CustomQueue()
 	if customQueue == "" {
 		return config.DefaultQueue
 	}

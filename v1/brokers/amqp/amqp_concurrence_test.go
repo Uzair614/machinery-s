@@ -15,8 +15,8 @@ func (_ doNothingProcessor) Process(signature *tasks.Signature) error {
 	return fmt.Errorf("failed")
 }
 
-func (_ doNothingProcessor) CustomQueue() string {
-	return "oops"
+func (_ doNothingProcessor) CustomQueue() (string, func(bool)) {
+	return "oops", nil
 }
 
 func TestConsume(t *testing.T) {

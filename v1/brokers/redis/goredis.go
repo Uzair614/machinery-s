@@ -111,11 +111,24 @@ func (b *BrokerGR) StartConsuming(consumerTag string, concurrency int, taskProce
 				close(deliveries)
 				return
 			case <-pool:
-				task, _ := b.nextTask(getQueueGR(b.GetConfig(), taskProcessor))
-				//TODO: should this error be ignored?
+				queue, onResult := taskProcessor.CustomQueue()
+				if queue == "" {
+					queue = b.GetConfig().DefaultQueue
+				}
+				task, err := b.nextTask(queue)
 				if len(task) > 0 {
 					deliveries <- task
+					// Report successful fetch via callback
+					if onResult != nil {
+						onResult(true)
+					}
+				} else if err == nil || err == redis.Nil {
+					// Queue was empty (redis.Nil is returned when BLPOP times out with no data)
+					if onResult != nil {
+						onResult(false)
+					}
 				}
+				// Don't call callback on other errors - only on definitive results
 
 				pool <- struct{}{}
 			}
@@ -411,7 +424,7 @@ func (b *BrokerGR) nextDelayedTask(key string) (result []byte, err error) {
 }
 
 func getQueueGR(config *config.Config, taskProcessor iface.TaskProcessor) string {
-	customQueue := taskProcessor.CustomQueue()
+	customQueue, _ := taskProcessor.CustomQueue()
 	if customQueue == "" {
 		return config.DefaultQueue
 	}

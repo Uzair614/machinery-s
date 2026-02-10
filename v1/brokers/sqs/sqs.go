@@ -368,7 +368,7 @@ func (b *Broker) stopReceiving() {
 // getQueueURL is a method returns that returns queueURL first by checking if custom queue was set and usign it
 // otherwise using default queueName from config
 func (b *Broker) getQueueURL(taskProcessor iface.TaskProcessor) *string {
-	if customQueue := taskProcessor.CustomQueue(); customQueue != "" {
+	if customQueue, _ := taskProcessor.CustomQueue(); customQueue != "" {
 		return b.queueToURL(customQueue)
 	}
 

@@ -47,7 +47,7 @@ func New(cnf *config.Config) iface.Broker {
 func (b *Broker) StartConsuming(consumerTag string, concurrency int, taskProcessor iface.TaskProcessor) (bool, error) {
 	b.Broker.StartConsuming(consumerTag, concurrency, taskProcessor)
 
-	queueName := taskProcessor.CustomQueue()
+	queueName, _ := taskProcessor.CustomQueue()
 	if queueName == "" {
 		queueName = b.GetConfig().DefaultQueue
 	}
